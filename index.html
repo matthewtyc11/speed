@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Accel Speedo</title>
+    <style>
+        body { font-family: sans-serif; text-align: center; padding-top: 50px; background: #121212; color: white; }
+        #speed { font-size: 80px; margin: 20px; color: #00ff00; }
+        button { padding: 20px 40px; font-size: 20px; cursor: pointer; border-radius: 10px; border: none; }
+        #reset { background: #ff4444; color: white; }
+        #start { background: #44ff44; }
+    </style>
+</head>
+<body>
+
+    <h1>Current Speed (Est.)</h1>
+    <div id="speed">0.00</div>
+    <p>m/s</p>
+
+    <button id="start">Start Sensors</button>
+    <button id="reset">I AM STOPPED (Reset)</button>
+
+    <script>
+        let speed = 0;
+        let lastTimestamp = 0;
+        const speedDisplay = document.getElementById('speed');
+
+        // Reset speed to 0 manually to handle drift
+        document.getElementById('reset').onclick = () => { speed = 0; };
+
+        document.getElementById('start').onclick = async () => {
+            // Request permission for sensors (iOS/Some Browsers)
+            if (typeof DeviceMotionEvent.requestPermission === 'function') {
+                await DeviceMotionEvent.requestPermission();
+            }
+
+            const sensor = new LinearAccelerationSensor({ frequency: 60 });
+            
+            sensor.onreading = () => {
+                if (lastTimestamp) {
+                    // Calculate time difference in seconds
+                    const dt = (sensor.timestamp - lastTimestamp) / 1000;
+                    
+                    // Acceleration along the Z-axis (change to X or Y depending on phone orientation)
+                    // We use Math.abs if you only want positive speed, 
+                    // or use the vector magnitude for better results:
+                    const acc = Math.sqrt(sensor.x**2 + sensor.y**2 + sensor.z**2);
+                    
+                    // Simple threshold to ignore tiny vibrations/noise
+                    if (acc > 0.1) {
+                        speed += acc * dt;
+                    }
+                }
+                lastTimestamp = sensor.timestamp;
+                speedDisplay.innerText = speed.toFixed(2);
+            };
+
+            sensor.start();
+        };
+    </script>
+</body>
+</html>
